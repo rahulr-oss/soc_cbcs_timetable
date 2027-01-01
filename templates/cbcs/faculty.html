@@ -1,0 +1,87 @@
+{% extends "cbcs/base.html" %}
+{% block content %}
+<div class="space-y-6">
+  <div class="no-print flex flex-wrap justify-between items-center gap-4 bg-white p-5 rounded-xl shadow-sm">
+    <form method="GET" action="{{ url_for('cbcs.faculty_timetable') }}" class="flex flex-wrap items-center gap-3">
+      <label class="text-sm font-semibold text-slate-700">Select Faculty:</label>
+      <select name="name" onchange="this.form.submit()"
+              class="border rounded-lg px-3 py-2 text-sm min-w-72 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <option value="">-- Choose a Faculty Member --</option>
+        <option value="ALL" {{ 'selected' if selected_faculty == 'ALL' else '' }}>All Faculty</option>
+        {% for f in faculties %}
+        <option value="{{ f }}" {{ 'selected' if f == selected_faculty else '' }}>{{ f }}</option>
+        {% endfor %}
+      </select>
+    </form>
+
+    <div class="flex flex-wrap items-center gap-2">
+      {% if faculties %}
+      <a href="{{ url_for('cbcs.download_all_faculty_excel') }}"
+         class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+        Download All (.xlsx)
+      </a>
+      {% endif %}
+      {% if selected_faculty %}
+      <button onclick="window.print()"
+              class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+        Print / Save PDF
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  {% for card in faculty_cards %}
+  <div class="bg-white p-6 rounded-xl shadow-sm space-y-4 {{ 'break-after-page' if selected_faculty == 'ALL' and not loop.last else '' }}">
+    <div class="flex justify-between items-center border-b pb-3">
+      <div>
+        <h2 class="text-xl font-bold text-slate-800">{{ card.faculty }}</h2>
+        <p class="text-xs text-slate-500">Individual Weekly Timetable</p>
+      </div>
+      <span class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-xs font-bold">
+        Weekly Workload: {{ card.total_hours }} Periods
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm border-collapse border border-slate-300">
+        <thead class="bg-slate-800 text-white text-xs uppercase">
+          <tr>
+            <th class="px-3 py-2.5 border border-slate-600 text-left">Day</th>
+            {% for p in periods %}
+            <th class="px-3 py-2.5 border border-slate-600 text-center">{{ p }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for day in days %}
+          <tr>
+            <td class="px-3 py-3 font-bold bg-slate-50 border border-slate-300">{{ day }}</td>
+            {% for p in periods %}
+            {% set entries = card.schedule.get(day ~ '|' ~ p, []) %}
+            <td class="px-2 py-2 text-center border border-slate-300 {{ 'bg-red-100' if entries|length > 1 else '' }}">
+              {% if entries %}
+                {% for e in entries %}
+                <div class="my-0.5 {{ 'text-red-800 font-bold' if entries|length > 1 else 'text-slate-800' }}">
+                  <div class="font-bold text-xs">{{ e.subject }}</div>
+                  <div class="text-[11px] text-slate-500">{{ e.timetable }}</div>
+                  {% if e.room_number %}
+                  <div class="text-[10px] font-semibold text-blue-700 bg-blue-50 inline-block px-1.5 py-0.5 rounded mt-0.5">
+                    Room: {{ e.room_number }}
+                  </div>
+                  {% endif %}
+                </div>
+                {% endfor %}
+              {% else %}
+                <span class="text-slate-300 text-xs">&mdash;</span>
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

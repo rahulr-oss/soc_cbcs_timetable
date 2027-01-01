@@ -1,0 +1,130 @@
+{% extends "cbcs/base.html" %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap justify-between items-center gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-800">CBCS Master Timetable Grid</h1>
+      <p class="text-sm text-slate-500">
+        Select subjects or <b>LUNCH</b> for any period. Red cells indicate faculty clashes&mdash;hover to see details.
+      </p>
+    </div>
+    {% if timetables %}
+    <a href="{{ url_for('cbcs.download_master_grid_excel') }}"
+       class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+      Download Master Grid (.xlsx)
+    </a>
+    {% endif %}
+  </div>
+
+  {% if not timetables %}
+  <div class="bg-amber-50 border border-amber-200 text-amber-800 p-6 rounded-xl text-center">
+    No timetables found yet. Go to
+    <a href="{{ url_for('cbcs.mapping_page') }}" class="underline font-bold">Faculty Mapping</a>
+    to upload or add your mappings.
+  </div>
+  {% else %}
+  <div class="space-y-6">
+    {% for tt in timetables %}
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200">
+      <div class="bg-slate-100 border-b border-slate-200 px-4 py-2.5 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-800 tracking-wide">{{ tt }}</h2>
+        <span class="text-xs font-medium text-slate-500">Mon &ndash; Sat</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm border-collapse">
+          <thead class="bg-slate-800 text-white text-xs uppercase">
+            <tr>
+              <th class="px-3 py-2.5 text-left border-r border-slate-700 w-24">Day</th>
+              {% for p in periods %}
+              <th class="px-2 py-2.5 text-center border-r border-slate-700">{{ p }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            {% for day in days %}
+            <tr class="hover:bg-slate-50">
+              <td class="px-3 py-2 font-semibold text-slate-700 border-r bg-slate-50">{{ day }}</td>
+              {% for p in periods %}
+              {% set cell_key = tt ~ '|' ~ day ~ '|' ~ p %}
+              {% set current_val = grid_data.get(cell_key, '') %}
+              {% set clashes = initial_clashes.get(cell_key, []) %}
+              <td class="p-1.5 border-r">
+                <select
+                  data-tt="{{ tt }}" data-day="{{ day }}" data-period="{{ p }}" data-key="{{ cell_key }}"
+                  title="{{ 'CLASH:\n' ~ clashes|join('\n') if clashes else '' }}"
+                  class="slot-select w-full rounded-md border px-2 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500
+                    {{ 'bg-red-100 border-red-500 text-red-800' if clashes else
+                       'bg-amber-50 border-amber-300 text-amber-800' if current_val == 'LUNCH' else
+                       'bg-white border-slate-300 text-slate-800' }}">
+                  <option value="">--</option>
+                  {% if p == 'P4' %}
+                  <option value="LUNCH" {{ 'selected' if current_val == 'LUNCH' else '' }}>LUNCH</option>
+                  {% endif %}
+                  {% for sub in tt_subjects[tt] %}
+                  <option value="{{ sub }}" {{ 'selected' if current_val == sub else '' }}>{{ sub }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<script>
+  const ASSIGN_SLOT_URL = "{{ url_for('cbcs.assign_slot') }}";
+
+  function applyStyle(el, conflicts) {
+    el.classList.remove(
+      "bg-white", "border-slate-300", "text-slate-800",
+      "bg-red-100", "border-red-500", "text-red-800",
+      "bg-amber-50", "border-amber-300", "text-amber-800"
+    );
+    if (conflicts && conflicts.length > 0) {
+      el.classList.add("bg-red-100", "border-red-500", "text-red-800");
+      el.title = "CLASH:\n" + conflicts.join("\n");
+    } else if (el.value === "LUNCH") {
+      el.classList.add("bg-amber-50", "border-amber-300", "text-amber-800");
+      el.title = "";
+    } else {
+      el.classList.add("bg-white", "border-slate-300", "text-slate-800");
+      el.title = "";
+    }
+  }
+
+  document.querySelectorAll(".slot-select").forEach(select => {
+    select.addEventListener("change", async function () {
+      const { tt: timetable, day, period } = this.dataset;
+      const subject = this.value;
+
+      const res = await fetch(ASSIGN_SLOT_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({ timetable, day, period, subject })
+      });
+
+      if (res.status === 401) {
+        const errPayload = await res.json().catch(() => ({}));
+        window.location.href = errPayload.login_url || "{{ url_for('login') }}";
+        return;
+      }
+
+      const data = await res.json();
+      const clashMap = data.slot_clashes || {};
+
+      document.querySelectorAll(`.slot-select[data-day="${day}"][data-period="${period}"]`).forEach(el => {
+        applyStyle(el, clashMap[el.dataset.key]);
+      });
+    });
+  });
+</script>
+{% endblock %}

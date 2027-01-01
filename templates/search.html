@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="fw-bold mb-3">Availability Search</h2>
+<div class="card p-3 p-md-4 mb-4">
+    <form method="POST" class="row g-3 align-items-end">
+        <div class="col-12 col-sm-6 col-md-3">
+            <label class="form-label fw-semibold small text-muted mb-1">
+                Day of Week
+            </label>
+            <select name="day" id="daySelect" class="form-select" required>
+                <option value="Monday" {{ 'selected' if req_day == 'Monday' else ''
+}}>Monday</option>
+    <option value="Tuesday" {{ 'selected' if req_day == 'Tuesday' else ''
+}}>Tuesday</option>
+    <option value="Wednesday" {{ 'selected' if req_day == 'Wednesday' else ''
+}}>Wednesday</option>
+    <option value="Thursday" {{ 'selected' if req_day == 'Thursday' else ''
+}}>Thursday</option>
+    <option value="Friday" {{ 'selected' if req_day == 'Friday' else '' }}>Friday</option>
+    <option value="Saturday" {{ 'selected' if req_day == 'Saturday' else ''
+}}>Saturday</option>
+    </select>
+    </div>
+    <div class="col-12 col-sm-6 col-md-4">
+        <label class="form-label fw-semibold small text-muted mb-1">
+            Time Slot
+        </label>
+        <select name="period" class="form-select" required>
+            {% for p, timing in period_timings.items() %}
+            <option value="{{ p }}" {{ 'selected' if req_period|string == p|string else '' }}>
+                {{ timing }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-12 col-sm-6 col-md-3">
+        <label class="form-label fw-semibold small text-muted mb-1">
+            Leave Date <span class="fw-normal">(Optional)</span>
+        </label>
+        <input
+            type="date"
+            name="adjustment_date"
+            id="adjustmentDate"
+            value="{{ req_date or '' }}"
+            class="form-control"
+        />
+    </div>
+    <div
+        class="{{ 'col-6' if request.method == 'POST' else 'col-12' }} col-md-2 d-grid"
+    >
+        <button type="submit" class="btn btn-success">
+            <i class="fa-solid fa-magnifying-glass me-1"></i> Search
+        </button>
+    </div>
+    {% if request.method == 'POST' %}
+    <div class="col-6 col-md-3">
+        <div
+            class="w-100 px-3 py-2 rounded-3 border d-flex align-items-center justify-content-center
+gap-2 {{ 'bg-success-subtle border-success-subtle text-success-emphasis' if results|length > 0 else
+'bg-warning-subtle border-warning-subtle text-warning-emphasis' }}"
+    >
+        <i class="fa-solid fa-user-check"></i>
+        <span class="fw-bold">{{ results|length }}</span>
+        <span class="small fw-semibold">Faculty Free</span>
+    </div>
+    </div>
+    {% endif %}
+    </form>
+</div>
+{% if request.method == 'POST' %}
+    {% set selected_timing = period_timings.get(req_period|int, 'Period ' ~ req_period) %}
+    {% if results|length > 0 %}
+    <h4 class="h5 fw-bold mt-2 mb-3">
+        Available Faculty for {{ req_day }}{% if req_date %} ({{ req_date }}){% endif %} ({{
+selected_timing }})
+    </h4>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th class="text-nowrap">Faculty ID</th>
+                    <th>Name</th>
+                    <th class="text-center text-nowrap">{{ req_day }} Workload (Hrs)</th>
+                    <th class="text-nowrap">Email</th>
+                    <th class="text-nowrap">Phone Number</th>
+                    <th class="text-center text-nowrap">View Timetable</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in results %}
+                <tr>
+                    <td class="text-nowrap fw-medium">{{ r.id }}</td>
+                    <td class="text-nowrap">{{ r.name }}</td>
+                    <td class="text-center">{{ r.day_workload }}</td>
+                    <td class="text-nowrap">
+                        {% if r.email %}
+                        <a href="mailto:{{ r.email }}" class="text-decoration-none">{{ r.email }}</a>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-nowrap">
+                        {% if r.phone %}
+                        <a href="tel:{{ r.phone }}" class="text-decoration-none">{{ r.phone }}</a>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <a
+                            href="{{ url_for('view_timetable', faculty_id=r.id) }}"
+                            class="btn btn-sm btn-outline-primary"
+                            title="View {{ r.name }}'s Timetable"
+                            aria-label="View Timetable for {{ r.name }}"
+                        >
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="16"
+                                height="16"
+                                fill="currentColor"
+                                viewBox="0 0 16 16"
+                            >
+                                <path
+                                    d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1
+1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828
+8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8
+12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z"
+    />
+    <path
+        d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0
+0 1-7 0"
+    />
+    </svg>
+    </a>
+    </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    </table>
+    </div>
+    {% else %}
+    <div class="alert alert-warning mt-3">
+        No one is free on {{ req_day }}{% if req_date %} ({{ req_date }}){% endif %} ({{
+selected_timing }}).
+    </div>
+    {% endif %}
+{% endif %}
+{% if date_adjustments and date_adjustments|length > 0 %}
+<div class="card p-3 p-md-4 mt-4">
+    <h5 class="fw-bold lumina-heading mb-2">
+        Temporary Class Adjustments on {{ selected_date }}
+    </h5>
+    <p class="text-muted small mb-3">
+        Faculty listed below have temporary class adjustments on this date (affecting availability
+until each period's end time).
+    </p>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Period</th>
+                    <th>Applicant (On Leave)</th>
+                    <th>Substitute Faculty</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for adj in date_adjustments %}
+                <tr>
+                    <td class="text-nowrap">
+                        Period {{ adj.period }}
+                        {% if adj.period_timing %}
+                        <span class="text-muted small">({{ adj.period_timing }})</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ adj.applicant_name }} <span class="text-muted small">({{
+adj.applicant_faculty_id }})</span></td>
+    <td class="fw-semibold">{{ adj.substitute_name }} <span class="text-muted
+small">({{ adj.substitute_faculty_id }})</span></td>
+    <td>
+        {% if adj.is_active %}
+        <span class="badge bg-warning text-dark">{{ adj.status_label }}</span>
+        {% else %}
+        <span class="badge bg-secondary">{{ adj.status_label }}</span>
+        {% endif %}
+    </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    </table>
+    </div>
+</div>
+{% endif %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const dateInput = document.getElementById("adjustmentDate");
+        const daySelect = document.getElementById("daySelect");
+        const dayNames = [
+            "Sunday",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+        ];
+        if (dateInput && daySelect) {
+            dateInput.addEventListener("change", function () {
+                if (!this.value) return;
+                const [y, m, d] = this.value.split("-").map(Number);
+                const dt = new Date(y, m - 1, d);
+                const dayName = dayNames[dt.getDay()];
+                if (dayName && dayName !== "Sunday") {
+                    daySelect.value = dayName;
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

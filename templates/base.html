@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}CSE Timetable Coordinator{% endblock %}</title>
+
+  <!-- Prevent Theme Flash Before First Paint -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("lumina-theme");
+        var prefersDark =
+          window.matchMedia &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme =
+          saved === "dark" || saved === "light"
+            ? saved
+            : prefersDark
+            ? "dark"
+            : "light";
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.setAttribute("data-bs-theme", theme);
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}" />
+  <link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}" />
+
+  <!-- Google Fonts: Plus Jakarta Sans + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Bootstrap CSS -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+
+  <!-- FontAwesome for Icons -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+  />
+
+  <!-- LuminaUI Core Theme -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lumina.css') }}" />
+</head>
+<body>
+  <!-- Lumina Frosted Navbar -->
+  <nav class="navbar navbar-expand-lg lumina-navbar sticky-top">
+    <div class="container-fluid px-2 px-sm-3 px-xl-4">
+      <a
+        class="navbar-brand lumina-brand d-inline-flex align-items-center"
+        href="{{ url_for('home') }}"
+      >
+        <img
+          src="{{ url_for('static', filename='favicon.png') }}"
+          alt="CSE Logo"
+          width="28"
+          height="28"
+          class="me-2 lumina-brand-logo"
+          style="object-fit: contain"
+        />
+        <span>CSE</span>
+      </a>
+
+      <div class="d-flex align-items-center gap-2 order-lg-3">
+        <!-- Light / Dark Mode Switch -->
+        <button
+          id="luminaThemeToggle"
+          type="button"
+          class="lumina-theme-toggle"
+          aria-label="Toggle color theme"
+          title="Switch Light / Dark Mode"
+        >
+          <i id="luminaThemeIcon" class="fa-solid fa-moon"></i>
+          <span id="luminaThemeLabel" class="d-none d-sm-inline">Dark</span>
+        </button>
+
+        <button
+          class="navbar-toggler shadow-none"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#navbarNav"
+          aria-controls="navbarNav"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+      </div>
+
+      <div class="collapse navbar-collapse order-lg-2" id="navbarNav">
+        <div class="navbar-nav me-auto ms-lg-3 gap-1 gap-lg-2">
+          <a
+            class="nav-link {{ 'active' if request.path in ('/', '/home', '/dashboard') else '' }}"
+            href="{{ url_for('home') }}"
+            >Home</a
+          >
+          <a
+            class="nav-link {{ 'active' if request.path == '/search' else '' }}"
+            href="{{ url_for('search') }}"
+            >Availability Search</a
+          >
+          <a
+            class="nav-link {{ 'active' if request.path == '/locator' else '' }}"
+            href="{{ url_for('locator') }}"
+            >Class Locator</a
+          >
+          <a
+            class="nav-link {{ 'active' if request.path == '/timetable' or request.path.startswith('/faculty/') else '' }}"
+            href="{{ url_for('timetable_search') }}"
+            >Individual TimeTable</a
+          >
+          <a
+            class="nav-link {{ 'active' if request.path.startswith('/class-timetable') else '' }}"
+            href="{{ url_for('class_timetable.index') }}"
+            >Class Timetable</a
+          >
+          <a
+            class="nav-link {{ 'active' if request.path == '/room-availability' else '' }}"
+            href="{{ url_for('room_availability') }}"
+            >Room Availability</a
+          >
+          <a
+            class="nav-link {{ 'active' if request.path.startswith('/leave-adjustments') else '' }}"
+            href="{{ url_for('leave_adjustments.upload_leave_form') }}"
+            >Class Adjustments</a
+          >
+          {% if show_import_module %}
+          <a
+            class="nav-link {{ 'active' if request.path == '/import' else '' }}"
+            href="{{ url_for('import_excel') }}"
+            >Import Excel</a
+          >
+          {% endif %}
+          {% if show_cbcs_module %}
+          <a
+            class="nav-link {{ 'active' if request.path.startswith('/cbcs') else '' }}"
+            href="{{ url_for('cbcs.home') }}"
+            ><i class="fa-solid fa-table-columns me-1"></i>CBCS Timetable</a
+          >
+          {% endif %}
+        </div>
+
+        <div
+          class="navbar-nav align-items-start align-items-lg-center gap-2 mt-2 mt-lg-0 pt-2 pt-lg-0 me-lg-2 border-top border-secondary border-opacity-25 border-lg-0"
+        >
+          {% if coordinator_logged_in %}
+          <span class="lumina-user-pill my-1 my-lg-0">
+            <i class="fa-regular fa-user text-primary"></i>
+            <span>{{ coordinator_user }}</span>
+          </span>
+          <a
+            class="btn btn-outline-danger btn-sm px-3 rounded-pill my-1 my-lg-0"
+            href="{{ url_for('logout') }}"
+            >Logout</a
+          >
+          {% else %}
+          <a
+            class="btn btn-primary btn-sm px-3 rounded-pill my-1 my-lg-0"
+            href="{{ url_for('login') }}"
+            >Coordinator Login</a
+          >
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Flash Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="container-fluid px-2 px-sm-3 px-xl-4 mt-3 mt-md-4 no-print">
+    {% for category, message in messages %}
+    {% set alert_type = 'danger' if category == 'error' else ('info' if category == 'message' else category) %}
+    <div
+      class="alert alert-{{ alert_type }} alert-dismissible fade show lumina-alert d-flex align-items-center gap-2 animate-fade-up"
+      role="alert"
+    >
+      {% if alert_type == 'success' %}
+      <i class="fa-solid fa-circle-check"></i>
+      {% elif alert_type == 'danger' %}
+      <i class="fa-solid fa-circle-exclamation"></i>
+      {% elif alert_type == 'warning' %}
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      {% else %}
+      <i class="fa-solid fa-circle-info"></i>
+      {% endif %}
+      <div class="flex-grow-1">{{ message }}</div>
+      <button
+        type="button"
+        class="btn-close shadow-none"
+        data-bs-dismiss="alert"
+        aria-label="Close"
+      ></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  <!-- Main Content -->
+  <div
+    class="{% block container_class %}container-fluid main-content mt-3 mt-md-4 px-2 px-sm-3 px-xl-4 pb-4 pb-md-5{% endblock %}"
+  >
+    {% block content %}{% endblock %}
+  </div>
+
+  <!-- Lumina Frosted Footer -->
+  <footer class="lumina-footer text-center py-3 px-3 mt-auto">
+    <div class="container-fluid px-2 px-sm-3 px-xl-4">
+      &copy; 2026
+      <span class="lumina-footer-brand">CSE Timetable Coordinators</span>
+    </div>
+  </footer>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- LuminaUI Theme Controller -->
+  <script>
+    (function () {
+      var toggleBtn = document.getElementById("luminaThemeToggle");
+      var iconEl = document.getElementById("luminaThemeIcon");
+      var labelEl = document.getElementById("luminaThemeLabel");
+
+      function syncToggleUI(theme) {
+        if (!iconEl || !labelEl) return;
+        if (theme === "dark") {
+          iconEl.className = "fa-solid fa-sun text-warning";
+          labelEl.textContent = "Light";
+        } else {
+          iconEl.className = "fa-solid fa-moon text-primary";
+          labelEl.textContent = "Dark";
+        }
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.setAttribute("data-bs-theme", theme);
+        try {
+          localStorage.setItem("lumina-theme", theme);
+        } catch (e) {}
+        syncToggleUI(theme);
+      }
+
+      var currentTheme =
+        document.documentElement.getAttribute("data-theme") || "light";
+      syncToggleUI(currentTheme);
+
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", function () {
+          var active =
+            document.documentElement.getAttribute("data-theme") || "light";
+          applyTheme(active === "dark" ? "light" : "dark");
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
